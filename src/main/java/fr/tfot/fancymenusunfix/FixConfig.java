@@ -19,16 +19,16 @@ final class FixConfig {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
         builder.push("fix");
         MODE = builder.comment(
-                "Experimental workaround, only when returning from PauseScreen with FancyMenu loaded.",
+                "Experimental workaround, after rendering an in-world screen with FancyMenu loaded.",
                 "OFF: no action. DIAGNOSTIC_ONLY: log state without changing it.",
                 "CACHE_ONLY: invalidate Minecraft's BlendMode cache.",
                 "BLEND_RESET: reset blending and invalidate the cache.",
                 "BLEND_AND_COLOR_RESET: also reset shader color to white.")
-            .defineEnum("mode", Mode.BLEND_RESET);
+            .defineEnum("mode", Mode.CACHE_ONLY);
         DIAGNOSTICS = builder.comment(
-                "Log OpenGL state once before opening pause and once before/after the correction.",
+                "Log OpenGL state before/after the first correction of each screen.",
                 "Turn off after testing; no GL queries are made when false.")
-            .define("diagnostics", true);
+            .define("diagnostics", false);
         builder.pop();
         SPEC = builder.build();
     }

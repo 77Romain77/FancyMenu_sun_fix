@@ -3,11 +3,8 @@ package fr.tfot.fancymenusunfix;
 import com.mojang.blaze3d.shaders.BlendMode;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.PauseScreen;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
@@ -23,62 +20,41 @@ import java.util.Arrays;
 @Mod.EventBusSubscriber(modid = FancyMenuSunFix.MOD_ID, value = Dist.CLIENT,
         bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ClientEvents {
-    private static ClientLevel pendingLevel;
+    private static boolean diagnosticsLoggedForScreen;
     private static Field lastAppliedField;
     private static boolean cacheLookupAttempted;
     private static boolean cacheWarningLogged;
 
     private ClientEvents() {}
 
-    @SubscribeEvent(priority = EventPriority.LOWEST)
+    @SubscribeEvent
     public static void onScreenOpening(ScreenEvent.Opening event) {
-        if (!(event.getNewScreen() instanceof PauseScreen)
-                || !ModList.get().isLoaded("fancymenu")
-                || FixConfig.MODE.get() == FixConfig.Mode.OFF
-                || !FixConfig.DIAGNOSTICS.get()) {
-            return;
-        }
-        if (Minecraft.getInstance().level != null && RenderSystem.isOnRenderThread()) {
-            logState("before-pause");
-        }
+        diagnosticsLoggedForScreen = false;
     }
 
     @SubscribeEvent
     public static void onScreenClosing(ScreenEvent.Closing event) {
-        if (!(event.getScreen() instanceof PauseScreen)) {
-            return;
-        }
-        if (!ModList.get().isLoaded("fancymenu") || FixConfig.MODE.get() == FixConfig.Mode.OFF) {
-            return;
-        }
-        // Do not change GL state while another screen may still be rendering.
-        pendingLevel = Minecraft.getInstance().level;
+        diagnosticsLoggedForScreen = false;
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onRenderTick(TickEvent.RenderTickEvent event) {
-        // Normal gameplay: just a null check. No GL calls, allocations or reflection.
-        if (pendingLevel == null || event.phase != TickEvent.Phase.START) {
+    public static void onScreenRendered(ScreenEvent.Render.Post event) {
+        // Called only for rendered screens, not during normal gameplay.
+        if (Minecraft.getInstance().level == null || !RenderSystem.isOnRenderThread()
+                || !ModList.get().isLoaded("fancymenu")) {
             return;
         }
-
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level != pendingLevel) {
-            pendingLevel = null;
-            return;
-        }
-        if (minecraft.screen != null || !RenderSystem.isOnRenderThread()) {
-            return;
-        }
-        pendingLevel = null; // one shot per return to gameplay
 
         FixConfig.Mode mode = FixConfig.MODE.get();
         if (mode == FixConfig.Mode.OFF) {
             return;
         }
-        boolean diagnostics = FixConfig.DIAGNOSTICS.get();
+        // Log only the first rendered frame of each screen. No GPU queries on later frames.
+        boolean diagnostics = !diagnosticsLoggedForScreen
+                && (FixConfig.DIAGNOSTICS.get() || mode == FixConfig.Mode.DIAGNOSTIC_ONLY);
         if (diagnostics) {
-            logState("after-pause/before-fix (" + mode + ")");
+            diagnosticsLoggedForScreen = true;
+            logState("screen-post/before-fix " + event.getScreen().getClass().getName() + " (" + mode + ")");
         }
         if (mode == FixConfig.Mode.BLEND_RESET || mode == FixConfig.Mode.BLEND_AND_COLOR_RESET) {
             // Use RenderSystem rather than raw GL writes to keep GlStateManager's cache
@@ -96,7 +72,7 @@ public final class ClientEvents {
             invalidateBlendCache();
         }
         if (diagnostics) {
-            logState("after-fix (" + mode + ")");
+            logState("screen-post/after-fix (" + mode + ")");
         }
     }
 
@@ -150,7 +126,7 @@ public final class ClientEvents {
     }
 
     private static void logState(String phase) {
-        // Diagnostic reads occur only at pause transitions, never each frame.
+        // Diagnostic reads occur once per screen, not continuously.
         FancyMenuSunFix.LOGGER.info(
                 "[FancyMenu Sun Fix] {} blend={} eqRgb=0x{} eqAlpha=0x{} rgb=0x{}/0x{} alpha=0x{}/0x{} depthTest={} depthWrite={} shaderColor={} cache={}",
                 phase,
