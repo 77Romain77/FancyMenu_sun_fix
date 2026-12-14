@@ -13,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
@@ -36,6 +37,11 @@ public final class ClientEvents {
     private static boolean diagnosticsLogged;
     private static int previousHover = -1;
     private static int hoverSamples;
+    private static boolean previousWorldScreen;
+    private static boolean boundaryFrame;
+    private static boolean forceShaderBlend;
+    private static boolean frameDiagnosticLogged;
+    private static int shaderApplyCount;
     private static final Component PROBE_TEXT = Component.literal("TFOT");
 
     private ClientEvents() {}
@@ -51,6 +57,7 @@ public final class ClientEvents {
         diagnosticsLogged = false;
         previousHover = -1;
         hoverSamples = 0;
+        frameDiagnosticLogged = false;
     }
 
     @SubscribeEvent
@@ -58,6 +65,46 @@ public final class ClientEvents {
         diagnosticsLogged = false;
         previousHover = -1;
         hoverSamples = 0;
+        frameDiagnosticLogged = false;
+    }
+
+    // The mixin reads this cheap flag, never config or GL state, on the hot path.
+    public static boolean shouldForceShaderBlend() {
+        return forceShaderBlend;
+    }
+
+    public static void countShaderApply() {
+        shaderApplyCount++;
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onRenderTick(TickEvent.RenderTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) {
+            forceShaderBlend = false;
+            boundaryFrame = false;
+            Minecraft mc = Minecraft.getInstance();
+            boolean worldScreen = mc.level != null && mc.screen != null;
+            boolean relevant = mc.level != null && (worldScreen || previousWorldScreen);
+            previousWorldScreen = worldScreen;
+            if (!relevant || !RenderSystem.isOnRenderThread() || !ModList.get().isLoaded("fancymenu")) return;
+            TestConfig.Mode mode = TestConfig.MODE.get();
+            if (mode != TestConfig.Mode.FRAME_BOUNDARY && mode != TestConfig.Mode.SHADER_BLEND) return;
+            boundaryFrame = true;
+            forceShaderBlend = mode == TestConfig.Mode.SHADER_BLEND;
+            shaderApplyCount = 0;
+            invalidateBlendCache();
+        } else {
+            if (boundaryFrame) {
+                invalidateBlendCache();
+                if (TestConfig.DIAGNOSTICS.get() && !frameDiagnosticLogged) {
+                    frameDiagnosticLogged = true;
+                    FancyMenuSunFix.LOGGER.info("[FancyMenu Sun Fix] frame mode={} shaderApplyCount={}",
+                            TestConfig.MODE.get(), shaderApplyCount);
+                }
+            }
+            forceShaderBlend = false;
+            boundaryFrame = false;
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

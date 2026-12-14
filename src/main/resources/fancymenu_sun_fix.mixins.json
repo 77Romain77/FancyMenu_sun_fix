@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "fr.tfot.fancymenusunfix.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "fancymenu_sun_fix.refmap.json",
+  "client": [
+    "BlendModeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

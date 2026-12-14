@@ -8,7 +8,7 @@ Configuration: `config/fancymenu_sun_fix-test-client.toml`.
 
 ```toml
 [fix]
-    mode = "TOOLTIP_PROBE"
+    mode = "SHADER_BLEND"
     diagnostics = true
 ```
 
@@ -23,6 +23,8 @@ All active modes retain blend cache invalidation after rendering the current in-
 - VERTEX_CACHE: invalidate BlendMode and BufferUploader caches before and after GUI rendering.
 - TOOLTIP_PROBE: render a vanilla component tooltip offscreen, then invalidate the blend cache. Diagnostic only; not a production fix.
 - TEXT_PROBE: same experiment with text only (no tooltip background).
+- FRAME_BOUNDARY: invalidate BlendMode at render tick START and END, including the first frame after closing a world screen.
+- SHADER_BLEND: same boundary behavior, plus a Mixin that clears BlendMode.lastApplied immediately before each apply in relevant frames.
 - OFF: no correction.
 
 FULL_RESET and PRE_POST_CACHE did not fix the remaining black bands. Test TOOLTIP_PROBE first because hovering a populated slot removes the artifacts. If it works, try TEXT_PROBE and VERTEX_CACHE to narrow down the relevant operation. If it fails, test VERTEX_CACHE separately. Logs compare outside/empty/item hover transitions (up to 24 per screen), with GL program, VAO, buffer and texture bindings. The original modes remain available. Disable diagnostics outside testing. Offscreen probes add drawing work and are not intended for deployment. Existing config files retain their saved mode; set it explicitly.
@@ -30,3 +32,7 @@ FULL_RESET and PRE_POST_CACHE did not fix the remaining black bands. Test TOOLTI
 This is inspired by the end state and explicit GUI flush in FancyMenu's November 7 blur rewrite (upstream commit 97bd34e1943db6110b44e4e2484ec51d7de2d9b7), not a proven fix. It does not render blur, copy textures or draw additional geometry. Experimental state changes are limited to the active in-world screen and can affect later drawing; test before deployment.
 
 Build: Java 17, Gradle 8.8, `gradle clean build`. GitHub Actions uploads the jar.
+
+## Test 3
+
+TOOLTIP_PROBE and VERTEX_CACHE did not fix the bands. Test SHADER_BLEND first, then FRAME_BOUNDARY if it works to isolate whether the per-apply hook is necessary. A frame diagnostic reports how often the hook ran. These are experiments, not production recommendations: forcing blend application can change rendering that relies on manually set blend state. The mixin takes only a flag branch outside affected frames. No offscreen drawing in either new mode. Main remains untouched.

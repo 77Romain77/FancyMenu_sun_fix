@@ -1,10 +1,25 @@
+buildscript {
+    repositories {
+        maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+        mavenCentral()
+    }
+    dependencies { classpath 'org.spongepowered:mixingradle:0.7-SNAPSHOT' }
+}
+
 plugins {
     id 'java'
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
+apply plugin: 'org.spongepowered.mixin'
+
+mixin {
+    add sourceSets.main, 'fancymenu_sun_fix.refmap.json'
+    config 'fancymenu_sun_fix.mixins.json'
+}
+
 group = 'fr.tfot.fancymenusunfix'
-version = '1.0.1-test.2'
+version = '1.0.1-test.3'
 base { archivesName = 'FancyMenu_sun_fix' }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -20,13 +35,19 @@ minecraft {
         }
     }
 }
-repositories { mavenCentral() }
-dependencies { minecraft 'net.minecraftforge:forge:1.20.1-47.4.0' }
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+}
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.0'
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+}
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 tasks.named('jar', Jar).configure {
-    manifest.attributes('Implementation-Version': project.version)
+    manifest.attributes('Implementation-Version': project.version, 'MixinConfigs': 'fancymenu_sun_fix.mixins.json')
     finalizedBy 'reobfJar'
 }
