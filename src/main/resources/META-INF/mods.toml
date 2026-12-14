@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[47,48)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="fancymenu_sun_fix"
+version="0.1.0"
+displayName="FancyMenu Sun Fix"
+displayTest="IGNORE_ALL_VERSION"
+authors="TFOT"
+description="Experimental client-only workaround for black sun, moon and item rendering after closing the pause menu with FancyMenu."
+
+[[dependencies.fancymenu_sun_fix]]
+modId="forge"
+mandatory=true
+versionRange="[47,48)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.fancymenu_sun_fix]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.20.2)"
+ordering="NONE"
+side="BOTH"
