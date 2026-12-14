@@ -4,7 +4,7 @@ import net.minecraftforge.common.ForgeConfigSpec;
 
 final class TestConfig {
     enum Mode {
-        OFF, CACHE_ONLY, PRE_POST_CACHE, FLUSH, MASKS, FRAMEBUFFER, FULL_RESET, VERTEX_CACHE, TOOLTIP_PROBE, TEXT_PROBE, FRAME_BOUNDARY, SHADER_BLEND
+        OFF, CACHE_ONLY, PRE_POST_CACHE, FLUSH, MASKS, FRAMEBUFFER, FULL_RESET, VERTEX_CACHE, TOOLTIP_PROBE, TEXT_PROBE, FRAME_BOUNDARY, SHADER_BLEND, SCREEN_SHADER_BLEND, NON_OPAQUE_BLEND
     }
 
     static final ForgeConfigSpec SPEC;
@@ -21,8 +21,10 @@ final class TestConfig {
             "VERTEX_CACHE also invalidates BufferUploader before and after GUI rendering.",
             "TOOLTIP_PROBE and TEXT_PROBE exercise offscreen vanilla tooltip or text rendering for diagnosis only.",
             "FRAME_BOUNDARY invalidates the blend cache at render tick start and end.",
-            "SHADER_BLEND additionally invalidates before every BlendMode.apply in affected frames.")
-            .defineEnum("mode", Mode.SHADER_BLEND);
+            "SHADER_BLEND additionally invalidates before every BlendMode.apply in affected frames.",
+            "SCREEN_SHADER_BLEND limits forcing to the active screen renderWithTooltip call.",
+            "NON_OPAQUE_BLEND forces only non-opaque shader blend modes, preserving manual blending around opaque shaders.")
+            .defineEnum("mode", Mode.SCREEN_SHADER_BLEND);
         DIAGNOSTICS = builder.comment("Log state per screen and up to 24 slot hover changes per screen.")
             .define("diagnostics", true);
         builder.pop();

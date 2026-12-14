@@ -11,10 +11,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(BlendMode.class)
 public abstract class BlendModeMixin {
     @Shadow private static BlendMode lastApplied;
+    @Shadow public abstract boolean isOpaque();
 
     @Inject(method = "apply", at = @At("HEAD"))
     private void tfot$forceBlendState(CallbackInfo ci) {
-        if (ClientEvents.shouldForceShaderBlend()) {
+        if (ClientEvents.shouldForceShaderBlend(isOpaque())) {
             lastApplied = null;
             ClientEvents.countShaderApply();
         }

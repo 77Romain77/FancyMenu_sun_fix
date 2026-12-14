@@ -24,6 +24,6 @@ jobs:
         run: gradle --no-daemon clean build
       - uses: actions/upload-artifact@v4
         with:
-          name: FancyMenu_sun_fix-1.0.1-test.3
-          path: build/libs/FancyMenu_sun_fix-1.0.1-test.3.jar
+          name: FancyMenu_sun_fix-1.0.1-test.4
+          path: build/libs/FancyMenu_sun_fix-1.0.1-test.4.jar
           if-no-files-found: error

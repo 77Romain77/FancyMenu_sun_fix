@@ -40,6 +40,11 @@ public final class ClientEvents {
     private static boolean previousWorldScreen;
     private static boolean boundaryFrame;
     private static boolean forceShaderBlend;
+    private static boolean nonOpaqueOnly;
+    private static boolean screenBlendActive;
+    private static Screen scopedScreen;
+    private static boolean scopeLogged;
+    private static int scopedApplyCount;
     private static boolean frameDiagnosticLogged;
     private static int shaderApplyCount;
     private static final Component PROBE_TEXT = Component.literal("TFOT");
@@ -58,6 +63,7 @@ public final class ClientEvents {
         previousHover = -1;
         hoverSamples = 0;
         frameDiagnosticLogged = false;
+        scopeLogged = false;
     }
 
     @SubscribeEvent
@@ -66,21 +72,47 @@ public final class ClientEvents {
         previousHover = -1;
         hoverSamples = 0;
         frameDiagnosticLogged = false;
+        scopeLogged = false;
     }
 
     // The mixin reads this cheap flag, never config or GL state, on the hot path.
-    public static boolean shouldForceShaderBlend() {
-        return forceShaderBlend;
+    public static boolean shouldForceShaderBlend(boolean opaque) {
+        return screenBlendActive || (forceShaderBlend && (!nonOpaqueOnly || !opaque));
+    }
+
+    public static void beginScreenBlend(Screen screen) {
+        if (!isCurrentWorldScreen(screen) || TestConfig.MODE.get() != TestConfig.Mode.SCREEN_SHADER_BLEND) return;
+        if (scopedScreen != null) return;
+        scopedScreen = screen;
+        scopedApplyCount = 0;
+        screenBlendActive = true;
+        invalidateBlendCache();
+    }
+
+    public static void endScreenBlend(Screen screen) {
+        if (scopedScreen != screen) return;
+        screenBlendActive = false;
+        scopedScreen = null;
+        invalidateBlendCache();
+        if (TestConfig.DIAGNOSTICS.get() && !scopeLogged) {
+            scopeLogged = true;
+            FancyMenuSunFix.LOGGER.info("[FancyMenu Sun Fix] screen-only mode={} screen={} shaderApplyCount={}",
+                    TestConfig.MODE.get(), screen.getClass().getName(), scopedApplyCount);
+        }
     }
 
     public static void countShaderApply() {
         shaderApplyCount++;
+        if (screenBlendActive) scopedApplyCount++;
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onRenderTick(TickEvent.RenderTickEvent event) {
         if (event.phase == TickEvent.Phase.START) {
             forceShaderBlend = false;
+            nonOpaqueOnly = false;
+            screenBlendActive = false;
+            scopedScreen = null;
             boundaryFrame = false;
             Minecraft mc = Minecraft.getInstance();
             boolean worldScreen = mc.level != null && mc.screen != null;
@@ -88,9 +120,11 @@ public final class ClientEvents {
             previousWorldScreen = worldScreen;
             if (!relevant || !RenderSystem.isOnRenderThread() || !ModList.get().isLoaded("fancymenu")) return;
             TestConfig.Mode mode = TestConfig.MODE.get();
-            if (mode != TestConfig.Mode.FRAME_BOUNDARY && mode != TestConfig.Mode.SHADER_BLEND) return;
+            if (mode != TestConfig.Mode.FRAME_BOUNDARY && mode != TestConfig.Mode.SHADER_BLEND
+                    && mode != TestConfig.Mode.NON_OPAQUE_BLEND) return;
             boundaryFrame = true;
-            forceShaderBlend = mode == TestConfig.Mode.SHADER_BLEND;
+            forceShaderBlend = mode == TestConfig.Mode.SHADER_BLEND || mode == TestConfig.Mode.NON_OPAQUE_BLEND;
+            nonOpaqueOnly = mode == TestConfig.Mode.NON_OPAQUE_BLEND;
             shaderApplyCount = 0;
             invalidateBlendCache();
         } else {

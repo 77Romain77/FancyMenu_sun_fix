@@ -8,7 +8,7 @@ Configuration: `config/fancymenu_sun_fix-test-client.toml`.
 
 ```toml
 [fix]
-    mode = "SHADER_BLEND"
+    mode = "SCREEN_SHADER_BLEND"
     diagnostics = true
 ```
 
@@ -36,3 +36,7 @@ Build: Java 17, Gradle 8.8, `gradle clean build`. GitHub Actions uploads the jar
 ## Test 3
 
 TOOLTIP_PROBE and VERTEX_CACHE did not fix the bands. Test SHADER_BLEND first, then FRAME_BOUNDARY if it works to isolate whether the per-apply hook is necessary. A frame diagnostic reports how often the hook ran. These are experiments, not production recommendations: forcing blend application can change rendering that relies on manually set blend state. The mixin takes only a flag branch outside affected frames. No offscreen drawing in either new mode. Main remains untouched.
+
+## Test 4
+
+SHADER_BLEND removed bands but reintroduced sun/item transparency artifacts. FRAME_BOUNDARY retained the sun fix but not the bands. SCREEN_SHADER_BLEND scopes the previous successful per-apply experiment to the active in-world Screen.renderWithTooltip call, preserving the original post-screen cache invalidation and excluding world rendering. NON_OPAQUE_BLEND instead retains the frame-wide experiment but never forcibly invalidates immediately before opaque shader modes. Both are experimental; neither has been validated in game. The screen hook resets at frame boundaries as a fallback. No extra geometry or tooltip rendering in the new modes. Test SCREEN_SHADER_BLEND first; if bands persist, test NON_OPAQUE_BLEND. Existing configs need an explicit mode update.
