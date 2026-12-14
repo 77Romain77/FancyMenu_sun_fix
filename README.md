@@ -8,7 +8,7 @@ Configuration: `config/fancymenu_sun_fix-test-client.toml`.
 
 ```toml
 [fix]
-    mode = "FULL_RESET"
+    mode = "TOOLTIP_PROBE"
     diagnostics = true
 ```
 
@@ -20,9 +20,12 @@ All active modes retain blend cache invalidation after rendering the current in-
 - FRAMEBUFFER: FLUSH plus main framebuffer and viewport rebind.
 - PRE_POST_CACHE: invalidate the blend cache before and after the screen.
 - CACHE_ONLY: reference mode (with current-screen guard).
+- VERTEX_CACHE: invalidate BlendMode and BufferUploader caches before and after GUI rendering.
+- TOOLTIP_PROBE: render a vanilla component tooltip offscreen, then invalidate the blend cache. Diagnostic only; not a production fix.
+- TEXT_PROBE: same experiment with text only (no tooltip background).
 - OFF: no correction.
 
-Test FULL_RESET first. If it works, isolate the minimum necessary change using FLUSH, MASKS and FRAMEBUFFER. If it does not, try PRE_POST_CACHE and send the log lines tagged [FancyMenu Sun Fix]. Diagnostics are logged once per screen, not per frame. No GPU readback in normal play; turn diagnostics off when not testing.
+FULL_RESET and PRE_POST_CACHE did not fix the remaining black bands. Test TOOLTIP_PROBE first because hovering a populated slot removes the artifacts. If it works, try TEXT_PROBE and VERTEX_CACHE to narrow down the relevant operation. If it fails, test VERTEX_CACHE separately. Logs compare outside/empty/item hover transitions (up to 24 per screen), with GL program, VAO, buffer and texture bindings. The original modes remain available. Disable diagnostics outside testing. Offscreen probes add drawing work and are not intended for deployment. Existing config files retain their saved mode; set it explicitly.
 
 This is inspired by the end state and explicit GUI flush in FancyMenu's November 7 blur rewrite (upstream commit 97bd34e1943db6110b44e4e2484ec51d7de2d9b7), not a proven fix. It does not render blur, copy textures or draw additional geometry. Experimental state changes are limited to the active in-world screen and can affect later drawing; test before deployment.
 

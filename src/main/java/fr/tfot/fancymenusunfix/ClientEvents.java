@@ -2,6 +2,13 @@ package fr.tfot.fancymenusunfix;
 
 import com.mojang.blaze3d.shaders.BlendMode;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.Slot;
+import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL15;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraftforge.api.distmarker.Dist;
@@ -27,6 +34,9 @@ public final class ClientEvents {
     private static Field lastAppliedField;
     private static boolean cacheLookupAttempted;
     private static boolean diagnosticsLogged;
+    private static int previousHover = -1;
+    private static int hoverSamples;
+    private static final Component PROBE_TEXT = Component.literal("TFOT");
 
     private ClientEvents() {}
 
@@ -39,18 +49,25 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onScreenOpening(ScreenEvent.Opening event) {
         diagnosticsLogged = false;
+        previousHover = -1;
+        hoverSamples = 0;
     }
 
     @SubscribeEvent
     public static void onScreenClosing(ScreenEvent.Closing event) {
         diagnosticsLogged = false;
+        previousHover = -1;
+        hoverSamples = 0;
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onScreenPre(ScreenEvent.Render.Pre event) {
-        if (isCurrentWorldScreen(event.getScreen()) && TestConfig.MODE.get() == TestConfig.Mode.PRE_POST_CACHE) {
+        if (!isCurrentWorldScreen(event.getScreen())) return;
+        TestConfig.Mode mode = TestConfig.MODE.get();
+        if (mode == TestConfig.Mode.PRE_POST_CACHE || mode == TestConfig.Mode.VERTEX_CACHE) {
             invalidateBlendCache();
         }
+        if (mode == TestConfig.Mode.VERTEX_CACHE) BufferUploader.invalidate();
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -60,10 +77,19 @@ public final class ClientEvents {
         TestConfig.Mode mode = TestConfig.MODE.get();
         if (mode == TestConfig.Mode.OFF) return;
 
-        boolean log = TestConfig.DIAGNOSTICS.get() && !diagnosticsLogged;
+        int hover = -1;
+        if (TestConfig.DIAGNOSTICS.get() && event.getScreen() instanceof AbstractContainerScreen<?> container) {
+            Slot slot = container.getSlotUnderMouse();
+            hover = slot == null ? 0 : (slot.hasItem() ? 2 : 1);
+        }
+        boolean hoverChanged = hover >= 0 && hover != previousHover && hoverSamples < 24;
+        previousHover = hover;
+        if (hoverChanged) hoverSamples++;
+        boolean log = TestConfig.DIAGNOSTICS.get() && (!diagnosticsLogged || hoverChanged);
+        String hoverLabel = hover == 2 ? "item" : hover == 1 ? "empty" : hover == 0 ? "outside" : "n/a";
         if (log) {
             diagnosticsLogged = true;
-            logState("before " + mode + " " + event.getScreen().getClass().getName());
+            logState("before " + mode + " " + event.getScreen().getClass().getName() + " hover=" + hoverLabel);
         }
 
         // Match the explicit GUI buffer submission performed by FancyMenu's new blur path.
@@ -92,8 +118,32 @@ public final class ClientEvents {
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
 
+        if (mode == TestConfig.Mode.VERTEX_CACHE) {
+            BufferUploader.invalidate();
+        }
+        if (mode == TestConfig.Mode.TOOLTIP_PROBE || mode == TestConfig.Mode.TEXT_PROBE) {
+            renderOffscreenProbe(event.getGuiGraphics(), mode);
+        }
         invalidateBlendCache();
-        if (log) logState("after " + mode);
+        if (log) logState("after " + mode + " hover=" + hoverLabel);
+    }
+
+    // Test only: exercise the normal GUI draw path without putting pixels on screen.
+    private static void renderOffscreenProbe(GuiGraphics graphics, TestConfig.Mode mode) {
+        Minecraft mc = Minecraft.getInstance();
+        graphics.flush();
+        graphics.pose().pushPose();
+        try {
+            graphics.pose().translate(-2.0 * graphics.guiWidth() - 256, -2.0 * graphics.guiHeight() - 256, 0.0);
+            if (mode == TestConfig.Mode.TOOLTIP_PROBE) {
+                graphics.renderTooltip(mc.font, PROBE_TEXT, 0, 0);
+            } else {
+                graphics.drawString(mc.font, ".", 0, 0, 0xFFFFFFFF, false);
+            }
+            graphics.flush();
+        } finally {
+            graphics.pose().popPose();
+        }
     }
 
     private static Field blendCacheField() {
@@ -135,12 +185,17 @@ public final class ClientEvents {
             colorMask = "" + mask.get(0) + mask.get(1) + mask.get(2) + mask.get(3);
         }
         FancyMenuSunFix.LOGGER.info(
-            "[FancyMenu Sun Fix] {} drawFbo={} readFbo={} viewport={} scissorEnabled={} scissor={} colorMask={} depthTest={} depthWrite={} depthFunc=0x{} blend={} rgb=0x{}/0x{} alpha=0x{}/0x{} shaderColor={}",
+            "[FancyMenu Sun Fix] {} drawFbo={} readFbo={} viewport={} scissorEnabled={} scissor={} colorMask={} depthTest={} depthWrite={} depthFunc=0x{} blend={} rgb=0x{}/0x{} alpha=0x{}/0x{} shaderColor={} shader={} program={} vao={} arrayBuffer={} elementBuffer={} activeTexture=0x{} boundTexture={} shaderTexture0={} cull={} blendEq=0x{}/0x{}",
             phase, GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING), GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING),
             Arrays.toString(viewport), GL11.glIsEnabled(GL11.GL_SCISSOR_TEST), Arrays.toString(scissor), colorMask,
             GL11.glIsEnabled(GL11.GL_DEPTH_TEST), GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), hex(GL11.GL_DEPTH_FUNC),
             GL11.glIsEnabled(GL11.GL_BLEND), hex(GL14.GL_BLEND_SRC_RGB), hex(GL14.GL_BLEND_DST_RGB),
-            hex(GL14.GL_BLEND_SRC_ALPHA), hex(GL14.GL_BLEND_DST_ALPHA), Arrays.toString(RenderSystem.getShaderColor()));
+            hex(GL14.GL_BLEND_SRC_ALPHA), hex(GL14.GL_BLEND_DST_ALPHA), Arrays.toString(RenderSystem.getShaderColor()),
+            RenderSystem.getShader() == null ? "null" : RenderSystem.getShader().getName(),
+            GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM), GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING),
+            GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING), GL11.glGetInteger(GL15.GL_ELEMENT_ARRAY_BUFFER_BINDING),
+            hex(GL13.GL_ACTIVE_TEXTURE), GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D), RenderSystem.getShaderTexture(0),
+            GL11.glIsEnabled(GL11.GL_CULL_FACE), hex(GL20.GL_BLEND_EQUATION_RGB), hex(GL20.GL_BLEND_EQUATION_ALPHA));
     }
 
     private static String hex(int parameter) {
