@@ -1,46 +1,30 @@
 # FancyMenu Sun Fix
 
-Experimental TFOT client-only compatibility mod for Minecraft 1.20.1 / Forge 47 / Java 17.
+Lightweight client-side compatibility workaround for Minecraft 1.20.1 / Forge 47 / Java 17+.
 
 ## Problem
 
 With FancyMenu 3.10.0 and later, opening the pause menu in the TFOT modpack can leave a black square around the sun and moon and dark item rendering. FancyMenu 3.9.14 works. The inventory, active shader packs, or the visible FancyMenu customization bar with UI blur can hide the problem. Modpack mode makes the blur workaround ineffective.
 
-Version 0.1.0 restored rendering on closing PauseScreen, including in CACHE_ONLY mode. Version 0.1.1 extends cache invalidation to the end of every in-world screen render. The exact upstream call responsible is not yet confirmed.
+The CACHE_ONLY mode of 0.1.1 was validated visually in TFOT with FancyMenu 3.11.2. Version 1.0.0 retains that mechanism and removes the experimental modes and diagnostic code. The exact upstream call responsible is not yet confirmed.
 
-## Installation and test
+## Installation
 
 1. Download the reobfuscated JAR from the GitHub Actions build artifact (or build it locally).
-2. Put it in the affected **client** mods folder. No server installation is needed.
-3. Keep FancyMenu in modpack mode, disable UI blur and shader packs, enter a world and open/close Escape.
-4. Check the sun, moon and items while the menu is still open, then after closing it. Test other screens and repeat with shaders enabled.
-5. If the bug remains, send the lines containing `[FancyMenu Sun Fix]` from `logs/latest.log`.
+2. Replace any previous FancyMenu Sun Fix JAR in the **client** mods folder. No server installation is needed.
+3. No configuration is required. The old `config/fancymenu_sun_fix-client.toml` is no longer read and may be deleted manually.
 
-FancyMenu itself is not bundled. The mod is inert if FancyMenu is absent. Use only on affected FancyMenu versions; there is no version gate because Forge metadata may not reliably identify the exact FancyMenu release.
+FancyMenu is not bundled. The fix is inactive without FancyMenu. Install it only on affected versions; remove it once the upstream problem is fixed.
 
-## Configuration
+## Implementation and performance
 
-`config/fancymenu_sun_fix-client.toml`, generated on first client launch:
+A single Forge `ScreenEvent.Render.Post` subscriber at LOWEST priority invalidates Minecraft's `BlendMode.lastApplied` cache after each rendered in-world screen frame. This lets Minecraft reapply blending on the next draw. The field is resolved once using Forge's remapping-aware reflection helper.
 
-```toml
-[fix]
-    mode = "CACHE_ONLY"
-    diagnostics = false
-```
+No render-tick handler, Mixins, direct OpenGL calls, diagnostic polling, configuration, extra dependencies or networking. There is no correction during normal gameplay without a screen. Minecraft may reapply blending on the following draw; the overhead has not been benchmarked. On reflection failure, the fix becomes inactive and logs one warning.
 
-- `OFF`: disable the workaround.
-- `DIAGNOSTIC_ONLY`: record state without correcting it, useful for baseline logs.
-- `CACHE_ONLY` (default): invalidate only Minecraft's cached BlendMode.
-- `BLEND_RESET`: normalize blending and invalidate the BlendMode cache.
-- `BLEND_AND_COLOR_RESET`: additionally restore white shader color if necessary.
+## Verification
 
-Existing configs keep their values; set CACHE_ONLY explicitly when upgrading. Enable diagnostics for testing if needed. Other reset modes remain experimental and perform additional OpenGL changes after each screen render.
-
-## Performance / scope
-
-Uses Forge ScreenEvent.Render.Post with LOWEST priority rather than Mixins. No render-tick handler or OpenGL calls in normal gameplay. In CACHE_ONLY mode the only correction is a cached reflective field write after each rendered in-world screen frame, allowing the next world render to reapply blending. Diagnostic GL reads are limited to the first render of each screen. A frame already drawn cannot be repaired retroactively. Later rendering by other mods may still change state.
-
-Compatibility with Oculus, Embeddium and the full TFOT modpack must be verified in-game. Remove this mod once the upstream problem is fixed.
+The 0.1.1 mechanism was tested in the TFOT modpack, including the pause menu and creative inventory, with and without shaders. Retest the final 1.0.0 JAR before general deployment. This is a compatibility workaround, not a confirmed upstream source fix.
 
 ## Build
 
@@ -50,4 +34,4 @@ Java 17, Gradle 8.8:
 gradle clean build
 ```
 
-The JAR is in `build/libs/`. The GitHub Actions workflow builds and uploads the reobfuscated JAR. No third-party FancyMenu code is bundled.
+The GitHub Actions workflow builds and uploads the reobfuscated JAR from `build/libs/`.

@@ -4,11 +4,11 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="fancymenu_sun_fix"
-version="0.1.1"
+version="1.0.0"
 displayName="FancyMenu Sun Fix"
 displayTest="IGNORE_ALL_VERSION"
 authors="TFOT"
-description="Experimental client-only workaround for black sun, moon and item rendering after rendering in-world screens with FancyMenu."
+description="Lightweight client-only workaround for black sun, moon and item rendering after rendering in-world screens with FancyMenu."
 
 [[dependencies.fancymenu_sun_fix]]
 modId="forge"
