@@ -1,37 +1,29 @@
-# FancyMenu Sun Fix
+# FancyMenu Sun Fix - GUI state experiment
 
-Lightweight client-side compatibility workaround for Minecraft 1.20.1 / Forge 47 / Java 17+.
+This branch is experimental. Main remains at 1.0.0. The previous CACHE_ONLY workaround fixes the sun/moon but black bands remain during pause, chat and empty-slot hover.
 
-## Problem
+Install only on a test client. Remove all previous versions of this mod. Keep the affected FancyMenu version, modpack mode enabled, UI blur and shader packs disabled. No need to remove other mods.
 
-With FancyMenu 3.10.0 and later, opening the pause menu in the TFOT modpack can leave a black square around the sun and moon and dark item rendering. FancyMenu 3.9.14 works. The inventory, active shader packs, or the visible FancyMenu customization bar with UI blur can hide the problem. Modpack mode makes the blur workaround ineffective.
+Configuration: `config/fancymenu_sun_fix-test-client.toml`.
 
-The CACHE_ONLY mode of 0.1.1 was validated visually in TFOT with FancyMenu 3.11.2. Version 1.0.0 retains that mechanism and removes the experimental modes and diagnostic code. The exact upstream call responsible is not yet confirmed.
-
-## Installation
-
-1. Download the reobfuscated JAR from the GitHub Actions build artifact (or build it locally).
-2. Replace any previous FancyMenu Sun Fix JAR in the **client** mods folder. No server installation is needed.
-3. No configuration is required. The old `config/fancymenu_sun_fix-client.toml` is no longer read and may be deleted manually.
-
-FancyMenu is not bundled. The fix is inactive without FancyMenu. Install it only on affected versions; remove it once the upstream problem is fixed.
-
-## Implementation and performance
-
-A single Forge `ScreenEvent.Render.Post` subscriber at LOWEST priority invalidates Minecraft's `BlendMode.lastApplied` cache after each rendered in-world screen frame. This lets Minecraft reapply blending on the next draw. The field is resolved once using Forge's remapping-aware reflection helper.
-
-No render-tick handler, Mixins, direct OpenGL calls, diagnostic polling, configuration, extra dependencies or networking. There is no correction during normal gameplay without a screen. Minecraft may reapply blending on the following draw; the overhead has not been benchmarked. On reflection failure, the fix becomes inactive and logs one warning.
-
-## Verification
-
-The 0.1.1 mechanism was tested in the TFOT modpack, including the pause menu and creative inventory, with and without shaders. Retest the final 1.0.0 JAR before general deployment. This is a compatibility workaround, not a confirmed upstream source fix.
-
-## Build
-
-Java 17, Gradle 8.8:
-
-```sh
-gradle clean build
+```toml
+[fix]
+    mode = "FULL_RESET"
+    diagnostics = true
 ```
 
-The GitHub Actions workflow builds and uploads the reobfuscated JAR from `build/libs/`.
+All active modes retain blend cache invalidation after rendering the current in-world screen.
+
+- FULL_RESET: flush, bind the main framebuffer, restore masks/scissor, blend/depth/shader color.
+- FLUSH: flush GUI buffers before cache invalidation.
+- MASKS: FLUSH plus color/depth masks and scissor reset.
+- FRAMEBUFFER: FLUSH plus main framebuffer and viewport rebind.
+- PRE_POST_CACHE: invalidate the blend cache before and after the screen.
+- CACHE_ONLY: reference mode (with current-screen guard).
+- OFF: no correction.
+
+Test FULL_RESET first. If it works, isolate the minimum necessary change using FLUSH, MASKS and FRAMEBUFFER. If it does not, try PRE_POST_CACHE and send the log lines tagged [FancyMenu Sun Fix]. Diagnostics are logged once per screen, not per frame. No GPU readback in normal play; turn diagnostics off when not testing.
+
+This is inspired by the end state and explicit GUI flush in FancyMenu's November 7 blur rewrite (upstream commit 97bd34e1943db6110b44e4e2484ec51d7de2d9b7), not a proven fix. It does not render blur, copy textures or draw additional geometry. Experimental state changes are limited to the active in-world screen and can affect later drawing; test before deployment.
+
+Build: Java 17, Gradle 8.8, `gradle clean build`. GitHub Actions uploads the jar.
