@@ -4,11 +4,11 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="fancymenu_sun_fix"
-version="1.0.1-test.5"
+version="1.0.1"
 displayName="FancyMenu Sun Fix"
 displayTest="IGNORE_ALL_VERSION"
 authors="TFOT"
-description="Scoped render-state restoration for FancyMenu GUI blur. Client-only test build."
+description="Scoped render-state restoration for FancyMenu GUI blur. Client-only compatibility fix."
 
 [[dependencies.fancymenu_sun_fix]]
 modId="forge"

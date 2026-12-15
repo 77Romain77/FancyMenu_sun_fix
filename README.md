@@ -1,25 +1,57 @@
-# FancyMenu Sun Fix - scoped blur restoration
+# FancyMenu Sun Fix
 
-Version 1.0.1-test.5. Minecraft 1.20.1 / Forge 47.4.x. Client only.
-Test target: FancyMenu 3.11.2, source commit c9099f6075fb3c0593af9f700e27b6ffd90f5fc5.
+Client-side compatibility fix for FancyMenu's GUI blur on Minecraft 1.20.1 (Forge).
 
-## Why this change
+## Installation
 
-The read-only diagnostic build reproduced black squares around the sun when the Escape menu background blur was enabled in TFOT, with modpack mode enabled and external shader packs disabled. Disabling only that background blur removed the observed issue. Traces showed that GuiBlurPasses.render changes blend enablement, the cached BlendMode, depth state and the selected shader. The previous global cache resets also introduced rendering regressions, so none of them are retained.
+- Validated with FancyMenu 3.11.2, Forge 47.4.20 and the TFOT modpack, with and without shader packs.
+- Download `FancyMenu_sun_fix-1.0.1.jar` from [GitHub Actions](https://github.com/77Romain77/FancyMenu_sun_fix/actions).
+- Place the JAR in the client mods folder and remove any previous version of this addon.
+- No configuration or server-side installation is required. Old `fancymenu_sun_fix-client.toml` and `fancymenu_sun_fix-test-client.toml` files are no longer used and can be removed.
 
-## Implementation
+## Problem and solution
 
-A single pseudo mixin targets FancyMenu's GuiBlurPasses.render, using the same HEAD/RETURN callback signatures validated by the diagnostic build. GuiBlurRenderer has already flushed the GUI before this call. On entry, capture the existing FancyMenu RenderingUtils.RenderStateSnapshot. On normal return, call its restore method. The snapshot restores the actual blend state and the saved BlendMode cache together, plus the other state covered by FancyMenu's own snapshot. No independent BlendMode writes, extra draws, shader modifications, Forge render event subscribers or config are present. Cached method handles avoid a hard compile-time dependency on FancyMenu.
+The TFOT modpack exhibited black squares around the sun and moon after opening a FancyMenu pause screen with background blur enabled, particularly in modpack mode. Disabling the background blur removed the observed issue. The regression was reproduced after the FancyMenu 3.10.0 blur rewrite; traces on 3.11.2 identified changes to blend state, the cached BlendMode, depth state and the selected shader across `GuiBlurPasses.render()`.
 
-The guard runs only for actual FancyMenu blur pass calls (including tint-only composites), not per world frame or per shader. It has the cost of FancyMenu's existing snapshot, including GL reads and texture-unit state capture. No benchmark or in-game fix validation has been performed. The snapshot has the same coverage limitations as FancyMenu's original helper, and HEAD/RETURN does not restore if the blur method exits by throwing. This is a targeted test build, not a production release.
+The fix uses one targeted Mixin to capture FancyMenu's existing `RenderingUtils.RenderStateSnapshot` immediately before `GuiBlurPasses.render()` and restore it on every normal return. The new blur pipeline remains unchanged, while the actual blend state and saved BlendMode cache are restored together with the other state covered by FancyMenu's snapshot. Cached method handles avoid a hard compile-time dependency on FancyMenu.
 
-If snapshot lookup or invocation fails, the guard logs an error and stops capturing for the session. If the target method signature changes, the required injection is intended to fail rather than silently claim compatibility. Only 3.11.2 is the current validation target.
+No global blend-cache invalidation, shader overrides, artificial draws, render-event subscribers or experimental configuration modes remain. The implementation is identical to the validated 1.0.1-test.5 build.
 
-## Test
+Upstream reference: [GUI blur rewrite](https://github.com/Keksuccino/FancyMenu/commit/97bd34e1943db6110b44e4e2484ec51d7de2d9b7).
 
-Replace any earlier FancyMenu_sun_fix JAR with this one. No config file is necessary.
-Enable the Escape menu background blur again. Set modpack_mode=true, keep enable_ui_blur=false, use_minecraft_font=false, and external shader packs off. Open Escape, close it, open chat and inventory, hover items and check sun/moon, shadows and black bands. Confirm that the blur itself remains visually correct. Then test with shaders and admin overlay enabled as appropriate.
+## Performance and compatibility
 
-The first successful restoration logs: [FancyMenu Sun Fix] Scoped blur state restoration active (FancyMenu RenderStateSnapshot).
+The guard executes only when FancyMenu invokes its blur/composite pass, including tint-only composites. It does not run on normal world frames without such a pass. State capture includes OpenGL reads and texture-unit state capture; the overhead during blur rendering has not been benchmarked.
 
-The previous diagnostic and experimental branches remain unchanged.
+The implementation relies on the state coverage of FancyMenu's own snapshot. HEAD/RETURN hooks do not restore state if the target throws. If snapshot lookup or invocation fails, the guard logs an error and disables further captures for that session. A changed target method may cause the required injection to fail. Compatibility with FancyMenu versions other than 3.11.2 is not established; revalidate after upstream updates.
+
+The first successful restoration logs once:
+
+```text
+[FancyMenu Sun Fix] Scoped blur state restoration active (FancyMenu RenderStateSnapshot).
+```
+
+Remove the addon when an upstream fix has been confirmed on your modpack.
+
+## Building
+
+Java 17, Gradle 8.8 and ForgeGradle 6:
+
+```sh
+gradle --no-daemon clean build
+```
+
+The reobfuscated JAR is produced in `build/libs/`.
+
+## Changelog
+
+### 1.0.1
+
+- Replace the previous global blend-cache workaround with scoped restoration around FancyMenu's blur renderer.
+- Preserve FancyMenu's existing blur algorithm and user settings.
+- Remove experimental diagnostic code and configuration modes from the stable build.
+- Validated visually in TFOT with shader packs enabled and disabled.
+
+### 1.0.0
+
+- Initial workaround for the celestial rendering issue, superseded by 1.0.1.
