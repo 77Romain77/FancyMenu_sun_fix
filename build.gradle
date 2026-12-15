@@ -19,7 +19,7 @@ mixin {
 }
 
 group = 'fr.tfot.fancymenusunfix'
-version = '1.0.1-test.4'
+version = '1.0.1-diagnostic.1'
 base { archivesName = 'FancyMenu_sun_fix' }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)

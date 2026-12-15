@@ -5,8 +5,11 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "fancymenu_sun_fix.refmap.json",
   "client": [
-    "BlendModeMixin",
-    "ScreenBlendMixin"
+    "ScreenTraceMixin",
+    "FancyListenerTraceMixin",
+    "FancyOverlayTraceMixin",
+    "FancyBlurTraceMixin",
+    "FancyRenderingTraceMixin"
   ],
   "injectors": {
     "defaultRequire": 1
