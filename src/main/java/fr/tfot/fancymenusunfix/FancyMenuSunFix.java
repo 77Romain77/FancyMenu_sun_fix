@@ -9,7 +9,5 @@ public final class FancyMenuSunFix {
     public static final String MOD_ID = "fancymenu_sun_fix";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    public FancyMenuSunFix() {
-        LOGGER.info("[FM Render Trace] Diagnostic only: no blend cache writes, state resets, or extra rendering.");
-    }
+    public FancyMenuSunFix() {}
 }

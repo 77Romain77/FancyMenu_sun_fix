@@ -4,11 +4,11 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="fancymenu_sun_fix"
-version="1.0.1-diagnostic.1"
-displayName="FancyMenu Render Trace"
+version="1.0.1-test.5"
+displayName="FancyMenu Sun Fix"
 displayTest="IGNORE_ALL_VERSION"
 authors="TFOT"
-description="Read-only diagnostics for FancyMenu in-world rendering. Test build, not a production fix."
+description="Scoped render-state restoration for FancyMenu GUI blur. Client-only test build."
 
 [[dependencies.fancymenu_sun_fix]]
 modId="forge"
